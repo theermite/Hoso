@@ -18,6 +18,10 @@ import com.theermite.hoso.R
 import io.github.thibaultbee.streampack.core.configuration.mediadescriptor.UriMediaDescriptor
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSourceInternal
 import android.media.MediaRecorder
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.util.Log
 import android.widget.Toast
 import com.theermite.hoso.audio.MixedAudioSourceFactory
@@ -25,6 +29,7 @@ import com.theermite.hoso.config.AudioSource
 import com.theermite.hoso.config.StreamConfig
 import com.theermite.hoso.diagnostics.StreamStartError
 import com.theermite.hoso.streaming.BitrateAdaptor
+import com.theermite.hoso.streaming.NetworkSwitchTracker
 import io.github.thibaultbee.streampack.ext.rtmp.elements.endpoints.RtmpMetrics
 import io.sentry.Sentry
 import io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.MicrophoneSourceFactory
@@ -152,6 +157,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                 reconnectAttemptJob?.cancel()
                 reconnectWatcherJob?.cancel()
                 adaptiveBitrateJob?.cancel()
+                releaseNetworkGuards()
                 lifecycleScope.launch {
                     try { streamer?.stopStream() } catch (_: Exception) {}
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -177,6 +183,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                     }
                     startReconnectWatcher()
                     startAdaptiveBitrate()
+                    acquireNetworkGuards()
                     broadcastState()
                 }
                 return START_NOT_STICKY
@@ -277,6 +284,13 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
     private var adaptiveBitrateJob: Job? = null
     private var bitrateAdaptor: BitrateAdaptor? = null
 
+    // A2 — network guards. While live: keep the CPU and Wi-Fi radio awake, and react at once when
+    // the phone switches network (Wi-Fi <-> 4G) instead of waiting for the dead connection to time out.
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val networkTracker = NetworkSwitchTracker()
+
     /**
      * Watch the endpoint's isOpenFlow. drop(1) skips the initial
      * StateFlow emission (already-known state). Transition to false
@@ -345,6 +359,74 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                 applyBitrate(adaptor.onTick(delta))
             }
         }
+    }
+
+    /** A2 — hold the wake/Wi-Fi locks and watch for network switches. Safe to call twice. */
+    private fun acquireNetworkGuards() {
+        if (wakeLock == null) {
+            val pm = getSystemService(PowerManager::class.java)
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Hoso:stream")?.apply {
+                setReferenceCounted(false)
+                acquire(MAX_LOCK_MS) // safety net: never held forever if the service is killed
+            }
+        }
+        if (wifiLock == null) {
+            val wm = applicationContext.getSystemService(WifiManager::class.java)
+            wifiLock = wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Hoso:stream")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+        if (networkCallback == null) {
+            networkTracker.reset()
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    lifecycleScope.launch { handleNetworkAvailable(network.networkHandle) }
+                }
+            }
+            try {
+                cm.registerDefaultNetworkCallback(callback)
+                networkCallback = callback
+            } catch (e: Exception) {
+                Log.w(TAG, "network guard: could not register callback", e)
+            }
+        }
+    }
+
+    private suspend fun handleNetworkAvailable(networkId: Long) {
+        val action = networkTracker.onAvailable(
+            networkId = networkId,
+            streaming = currentRtmpUrl != null && !stopRequested,
+            reconnecting = reconnectAttemptJob?.isActive == true
+        )
+        when (action) {
+            NetworkSwitchTracker.Action.NONE -> Unit
+            NetworkSwitchTracker.Action.FORCE_RECONNECT -> {
+                Log.i(TAG, "network switch: forcing reconnect")
+                // Closing the dead connection flips isOpenFlow to false, which starts the
+                // normal backoff loop (first attempt after 1 s).
+                try { streamer?.stopStream() } catch (_: Exception) {}
+            }
+            NetworkSwitchTracker.Action.RESTART_LOOP -> {
+                Log.i(TAG, "network back: restarting reconnect loop")
+                reconnectAttemptJob?.cancel()
+                reconnectAttemptJob = lifecycleScope.launch { runReconnectLoop() }
+            }
+        }
+    }
+
+    private fun releaseNetworkGuards() {
+        try { wakeLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) {}
+        wakeLock = null
+        try { wifiLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) {}
+        wifiLock = null
+        networkCallback?.let {
+            try {
+                getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it)
+            } catch (_: Exception) {}
+        }
+        networkCallback = null
     }
 
     private fun applyBitrate(kbps: Int?) {
@@ -472,6 +554,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
 
     override fun onDestroy() {
         isRunning = false
+        releaseNetworkGuards()
         super.onDestroy()
     }
 
@@ -491,6 +574,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
             private set
 
         private const val TAG = "ScreenRecordService"
+        private const val MAX_LOCK_MS = 12L * 60 * 60 * 1000
         const val NOTIFICATION_ID = 0x484F534F
         const val CHANNEL_ID = "com.theermite.hoso.stream"
         const val ACTION_STOP =
