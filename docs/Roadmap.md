@@ -59,6 +59,34 @@
 |---|---------|------------------|--------|--------|
 | G7.1 | Mix audio mic + game audio | Vrai mixeur PCM logiciel : `MixedAudioSource` composite (mic + `AudioPlaybackCapture`), in-place 16-bit signed PCM avec clipping ±32767. Gains permil AtomicInteger lock-free (mic 100% / jeu 60% défaut), persistance globale via prefs (hardware-bound, pas par préset). Sliders live MainActivity (MIX uniquement) + overlay EXPANDED. FGS bitmask `MEDIA_PROJECTION \| MICROPHONE`. Bug racine : `position()` → `capacity()` (AudioRecord.read ne déplace pas position). | Gros | ✅ Phase B.2 (9b15518 + 4fe55a5 + ff30e35 + 6e5392b) |
 
+## Groupe 8 — Chantier A : fiabiliser le direct mobile (décidé par Jay le 2026-12-09)
+
+Objectif : un direct depuis le téléphone, sans ordinateur, stable et efficace. Ordre fixé par Jay.
+
+| # | Brique | Notes | Statut |
+|---|--------|-------|--------|
+| A1 | Débit adaptatif | Le débit baisse seul si le réseau faiblit, remonte doucement ensuite. Plafond = débit choisi par l'utilisateur. Signal : images abandonnées côté RTMP | 🟡 |
+| A2 | Garde-fous réseau et veille | Verrou d'éveil, reprise au changement Wi-Fi/4G | ⬜ |
+| A3 | Enregistrement local | Pendant le direct (demandé par Jay le 2026-07-02) | ⬜ |
+| A4 | Ergonomie | Résumé de config visible dans les cartes repliées, libellé « Twitch (Twitch) », petits textes 11 sp | ⬜ |
+| A5 | Connexion Twitch par code | Même principe que Hikari (flux « device code », identifiant public, droit `channel:read:stream_key`). Identifiant propre à Hoso à créer par Jay | ⬜ |
+| A6 | Direct d'essai réel | Avec le micro, pour prouver le son | ⬜ |
+| A7 | Connexion YouTube | Après vérification de la contrainte Google (vérification du projet, sinon connexion expirant à 7 jours). La clé collée à la main reste possible | ⬜ |
+| A8 | Direct simultané | **Facultatif** (réglage à activer). Après A1, A2, A3. Option relais serveur à comparer | ⬜ |
+| A9 | Caméra face | En dernier : le stream mobile se fait habituellement sans caméra | ⬜ |
+
+### Maquette d'ergonomie (idée de Jay, 2026-12-09)
+Une fois le chantier terminé, selon l'état de l'application, faire une **maquette** pour ajuster
+l'ergonomie de l'écran principal **et de l'overlay** (la bulle flottante). Pourquoi : l'application a
+été créée il y a plusieurs mois et la façon de concevoir une ergonomie a beaucoup progressé depuis.
+Non démarré, à décider quand A1 à A9 sont posés. Passer par la règle `Interface` et la maquette avant tout code d'interface.
+
+### Points relevés à l'état des lieux (2026-12-09)
+- Le fork StreamPack porte 2 fichiers modifiés non commités (horodatages audio et vidéo séparés pour le RTMP).
+  Ils sont **dans les builds locaux** mais pas dans le dépôt du fork : à valider au direct d'essai (A6) puis committer.
+- Le S25 Ultra n'est pas un appareil de Jay : le bug reste un risque pour les testeurs, pas un bloqueur personnel.
+- Appareil de référence : Realme CPH2173, Android 14, version 1.1.0 (code 12) installée le 2026-12-09.
+
 ## Ordre d'exécution validé (2026-05-29)
 
 1. **G1.1 + G1.2 + G2.1** — fondation + quick win UX (livrable cohérent, zéro risque sur le pipeline streaming) — ✅ livré 2026-05-30

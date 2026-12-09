@@ -18,16 +18,20 @@ import com.theermite.hoso.R
 import io.github.thibaultbee.streampack.core.configuration.mediadescriptor.UriMediaDescriptor
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSourceInternal
 import android.media.MediaRecorder
+import android.util.Log
 import android.widget.Toast
 import com.theermite.hoso.audio.MixedAudioSourceFactory
 import com.theermite.hoso.config.AudioSource
 import com.theermite.hoso.config.StreamConfig
 import com.theermite.hoso.diagnostics.StreamStartError
+import com.theermite.hoso.streaming.BitrateAdaptor
+import io.github.thibaultbee.streampack.ext.rtmp.elements.endpoints.RtmpMetrics
 import io.sentry.Sentry
 import io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.MicrophoneSourceFactory
 import io.github.thibaultbee.streampack.core.interfaces.IWithAudioSource
 import io.github.thibaultbee.streampack.core.interfaces.startStream
 import io.github.thibaultbee.streampack.core.streamers.single.ISingleStreamer
+import io.github.thibaultbee.streampack.core.streamers.single.IVideoSingleStreamer
 import io.github.thibaultbee.streampack.services.MediaProjectionService
 import io.github.thibaultbee.streampack.services.utils.SingleStreamerFactory
 import kotlinx.coroutines.Job
@@ -147,6 +151,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                 streamStartedAt = 0L
                 reconnectAttemptJob?.cancel()
                 reconnectWatcherJob?.cancel()
+                adaptiveBitrateJob?.cancel()
                 lifecycleScope.launch {
                     try { streamer?.stopStream() } catch (_: Exception) {}
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -171,6 +176,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                         streamStartedAt = System.currentTimeMillis()
                     }
                     startReconnectWatcher()
+                    startAdaptiveBitrate()
                     broadcastState()
                 }
                 return START_NOT_STICKY
@@ -266,6 +272,11 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
     private var reconnectWatcherJob: Job? = null
     private var reconnectAttemptJob: Job? = null
 
+    // A1 — adaptive bitrate. Drives the video encoder's live bitrate from the RTMP send-queue
+    // overflow counter (the only congestion signal RTMP gives us). See BitrateAdaptor.
+    private var adaptiveBitrateJob: Job? = null
+    private var bitrateAdaptor: BitrateAdaptor? = null
+
     /**
      * Watch the endpoint's isOpenFlow. drop(1) skips the initial
      * StateFlow emission (already-known state). Transition to false
@@ -293,6 +304,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                                 recovered = true
                             )
                             updateNotification(reconnecting = false)
+                            applyBitrate(bitrateAdaptor?.reset())
                         }
                     } else if (currentRtmpUrl != null) {
                         // Unwanted disconnect — start backoff loop
@@ -300,6 +312,48 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
                         reconnectAttemptJob = launch { runReconnectLoop() }
                     }
                 }
+        }
+    }
+
+    /**
+     * A1 — once per second, turn the number of frames the network made us drop into a target
+     * bitrate (see [BitrateAdaptor]) and apply it live to the encoder. The ceiling is the bitrate
+     * the person chose; it is re-read every tick so changing it mid-stream is honoured.
+     */
+    private fun startAdaptiveBitrate() {
+        if (adaptiveBitrateJob?.isActive == true) return
+        val s = streamer ?: return
+        val config = StreamConfig(this)
+        val adaptor = BitrateAdaptor(
+            maxKbps = config.videoBitrate,
+            minKbps = StreamConfig.BITRATE_MIN
+        )
+        bitrateAdaptor = adaptor
+        adaptiveBitrateJob = lifecycleScope.launch {
+            var lastDrops = -1L
+            while (isActive) {
+                delay(1_000L)
+                if (stopRequested) break
+                val drops: Long = (try {
+                    (s.endpoint.metrics as? RtmpMetrics)?.droppedFrames
+                } catch (_: Exception) {
+                    null // endpoint not open (reconnecting): skip this tick
+                }) ?: continue
+                val delta = if (lastDrops < 0) 0 else maxOf(0L, drops - lastDrops).toInt()
+                lastDrops = drops
+                adaptor.setMax(config.videoBitrate)?.let { applyBitrate(it) }
+                applyBitrate(adaptor.onTick(delta))
+            }
+        }
+    }
+
+    private fun applyBitrate(kbps: Int?) {
+        if (kbps == null) return
+        try {
+            (streamer as? IVideoSingleStreamer)?.videoEncoder?.bitrate = kbps * 1000
+            Log.i(TAG, "adaptive bitrate -> $kbps kbps")
+        } catch (e: Exception) {
+            Log.w(TAG, "adaptive bitrate: could not apply $kbps kbps", e)
         }
     }
 
@@ -436,6 +490,7 @@ class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
         var isRunning: Boolean = false
             private set
 
+        private const val TAG = "ScreenRecordService"
         const val NOTIFICATION_ID = 0x484F534F
         const val CHANNEL_ID = "com.theermite.hoso.stream"
         const val ACTION_STOP =
