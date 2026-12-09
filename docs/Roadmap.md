@@ -67,7 +67,7 @@ Objectif : un direct depuis le téléphone, sans ordinateur, stable et efficace.
 |---|--------|-------|--------|
 | A1 | Débit adaptatif | Le débit baisse seul si le réseau faiblit, remonte doucement ensuite. Plafond = débit choisi par l'utilisateur. Signal : images abandonnées côté RTMP | 🟡 |
 | A2 | Garde-fous réseau et veille | Verrou d'éveil, reprise au changement Wi-Fi/4G | 🟡 code livré, preuve réelle au direct d'essai |
-| A3 | Enregistrement local | Pendant le direct (demandé par Jay le 2026-07-02) | ⬜ |
+| A3 | Enregistrement local | Pendant le direct (demandé par Jay le 2026-07-02) | 🟡 code livré (réglage coupé par défaut), preuve réelle à faire |
 | A4 | Ergonomie | Résumé de config visible dans les cartes repliées, libellé « Twitch (Twitch) », petits textes 11 sp | ⬜ |
 | A5 | Connexion Twitch par code | Même principe que Hikari (flux « device code », identifiant public, droit `channel:read:stream_key`). Identifiant propre à Hoso à créer par Jay | ⬜ |
 | A6 | Direct d'essai réel | Avec le micro, pour prouver le son | ⬜ |

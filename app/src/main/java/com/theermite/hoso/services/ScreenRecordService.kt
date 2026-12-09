@@ -38,7 +38,13 @@ import io.github.thibaultbee.streampack.core.interfaces.startStream
 import io.github.thibaultbee.streampack.core.streamers.single.ISingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.IVideoSingleStreamer
 import io.github.thibaultbee.streampack.services.MediaProjectionService
-import io.github.thibaultbee.streampack.services.utils.SingleStreamerFactory
+import io.github.thibaultbee.streampack.services.utils.StreamerFactory
+import io.github.thibaultbee.streampack.core.elements.endpoints.DualEndpointFactory
+import io.github.thibaultbee.streampack.core.elements.endpoints.DynamicEndpointFactory
+import io.github.thibaultbee.streampack.core.elements.endpoints.MediaMuxerEndpointFactory
+import io.github.thibaultbee.streampack.core.elements.utils.extensions.displayRotation
+import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
+import com.theermite.hoso.recording.LocalRecordingStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -47,11 +53,34 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/**
+ * A3 — builds the streamer. Normal case: one output (the live), exactly as before. When the person
+ * asked for a local copy and the phone has room, the streamer gets a second output (an MP4 file)
+ * fed by the SAME encoder, so recording costs almost no extra CPU.
+ */
+private class HosoStreamerFactory : StreamerFactory<ISingleStreamer> {
+    override fun create(context: android.content.Context): ISingleStreamer {
+        val record = LocalRecordingStore.shouldRecord(StreamConfig(context))
+        val endpointFactory = if (record) {
+            DualEndpointFactory(
+                mainEndpointFactory = DynamicEndpointFactory(),
+                secondEndpointFactory = MediaMuxerEndpointFactory()
+            )
+        } else {
+            DynamicEndpointFactory()
+        }
+        return SingleStreamer(
+            context = context,
+            withAudio = true,
+            withVideo = true,
+            endpointFactory = endpointFactory,
+            defaultRotation = context.displayRotation
+        )
+    }
+}
+
 class ScreenRecordService : MediaProjectionService<ISingleStreamer>(
-    streamerFactory = SingleStreamerFactory(
-        withAudio = true,
-        withVideo = true
-    ),
+    streamerFactory = HosoStreamerFactory(),
     notificationId = NOTIFICATION_ID,
     channelId = CHANNEL_ID,
     channelNameResourceId = R.string.notification_channel_name

@@ -166,6 +166,12 @@ class StreamConfig(context: Context) {
         set(value) = prefs.edit()
             .putInt(KEY_FPS, value).apply()
 
+    // A3 — keep a local copy of the live on the phone. Off by default: it changes the streaming
+    // pipeline (second output), so it is opt-in.
+    var recordLocally: Boolean
+        get() = prefs.getBoolean(KEY_RECORD_LOCALLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_RECORD_LOCALLY, value).apply()
+
     var audioBitrate: Int
         get() = prefs.getInt(KEY_AUDIO_BITRATE, DEFAULT_AUDIO_BITRATE)
         set(value) = prefs.edit()
@@ -287,6 +293,7 @@ class StreamConfig(context: Context) {
         // Non-preset keys (apply to all destinations)
         private const val KEY_FPS = "fps"
         private const val KEY_AUDIO_BITRATE = "audio_bitrate"
+        private const val KEY_RECORD_LOCALLY = "record_locally"
         private const val KEY_AUDIO_SOURCE = "audio_source"
         private const val KEY_MIC_GAIN_PERMIL = "mix_mic_gain_permil"
         private const val KEY_GAME_GAIN_PERMIL = "mix_game_gain_permil"

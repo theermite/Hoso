@@ -536,6 +536,7 @@ class MainActivity : AppCompatActivity() {
             0, binding.seekbarBitrate.max
         )
         binding.textBitrateValue.text = "${config.videoBitrate} kbps"
+        binding.switchRecordLocally.isChecked = config.recordLocally
 
         val audioIdx = audioSourceOptions.indexOf(config.audioSource)
             .takeIf { it >= 0 } ?: 0
@@ -557,6 +558,7 @@ class MainActivity : AppCompatActivity() {
             binding.spinnerResolution.selectedItemPosition
         config.videoBitrate = StreamConfig.BITRATE_MIN +
             binding.seekbarBitrate.progress * StreamConfig.BITRATE_STEP
+        config.recordLocally = binding.switchRecordLocally.isChecked
     }
 
     /**
@@ -639,6 +641,7 @@ class MainActivity : AppCompatActivity() {
         binding.editStreamKey.isEnabled = !streaming
         binding.spinnerResolution.isEnabled = !streaming
         binding.seekbarBitrate.isEnabled = !streaming
+        binding.switchRecordLocally.isEnabled = !streaming
         binding.spinnerAudioSource.isEnabled = !streaming
 
         showStatus(

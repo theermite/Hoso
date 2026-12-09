@@ -5,10 +5,14 @@ import android.content.Intent
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.util.Size
+import android.widget.Toast
 import androidx.core.net.toUri
+import com.theermite.hoso.R
 import com.theermite.hoso.config.StreamConfig
+import com.theermite.hoso.recording.LocalRecordingStore
 import com.theermite.hoso.services.ScreenRecordService
 import io.github.thibaultbee.streampack.core.configuration.mediadescriptor.UriMediaDescriptor
+import io.github.thibaultbee.streampack.core.elements.endpoints.DualEndpoint
 import io.github.thibaultbee.streampack.core.interfaces.startStream
 import io.github.thibaultbee.streampack.core.streamers.single.AudioConfig
 import io.github.thibaultbee.streampack.core.streamers.single.IAudioSingleStreamer
@@ -36,6 +40,36 @@ object StreamLauncher {
      *
      * Throws on streamer error — caller is expected to catch and surface.
      */
+    /**
+     * A3 — start the live, plus the local copy when the streamer was built with a second output.
+     * Order matters (StreamPack's dual-endpoint contract): open the live, open the file, start the
+     * streamer, then start the file. If the file cannot be created, the live still goes out alone.
+     */
+    private suspend fun startWithOptionalRecording(
+        context: Context,
+        streamer: ISingleStreamer,
+        config: StreamConfig,
+        descriptor: UriMediaDescriptor,
+    ) {
+        val dual = streamer.endpoint as? DualEndpoint
+        if (dual == null) {
+            if (config.recordLocally) {
+                Toast.makeText(context, R.string.record_not_enough_space, Toast.LENGTH_LONG).show()
+            }
+            streamer.startStream(descriptor)
+            return
+        }
+        val fileUri = LocalRecordingStore.createVideoUri(context)
+        if (fileUri == null) {
+            streamer.startStream(descriptor)
+            return
+        }
+        streamer.open(descriptor)
+        dual.openSecond(UriMediaDescriptor(context, fileUri))
+        streamer.startStream()
+        dual.startStreamSecond()
+    }
+
     suspend fun configureAndStart(
         context: Context,
         streamer: ISingleStreamer,
@@ -79,7 +113,7 @@ object StreamLauncher {
         (streamer as IAudioSingleStreamer).setAudioConfig(audioConfig)
 
         val descriptor = UriMediaDescriptor(config.fullRtmpUrl.toUri())
-        streamer.startStream(descriptor)
+        startWithOptionalRecording(context, streamer, config, descriptor)
 
         // G4.1 — hand the resolved RTMP URL to the foreground service
         // so it can drive its own auto-reconnect loop without having

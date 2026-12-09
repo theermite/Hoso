@@ -56,6 +56,9 @@
     <string name="notification_channel_name">Hoso Stream</string>
     <string name="notification_title">Hoso — En direct</string>
     <string name="notification_text">Stream actif. Appuyez pour revenir.</string>
+    <string name="record_locally">Enregistrer une copie sur le téléphone</string>
+    <string name="record_locally_hint">Le direct est aussi gardé dans Films/Hoso. Il faut au moins 10 minutes d’espace libre.</string>
+    <string name="record_not_enough_space">Pas assez d’espace libre pour enregistrer : le direct part sans copie.</string>
     <string name="bitrate_hint">Twitch recommande 3000-6000 kbps pour 720p/1080p</string>
     <string name="overlay_notification_title">Hoso — Overlay actif</string>
 
