@@ -98,10 +98,20 @@ class TwitchLoginFlow(
         Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
 
     private fun openBrowser(url: String) {
+        val uri = Uri.parse(url)
+        // Le navigateur par défaut, pas l'appli Twitch : elle capte le lien
+        // mais n'affiche qu'un écran noir (constaté sur le téléphone de Jay).
+        val inBrowser = Intent.makeMainSelectorActivity(
+            Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER,
+        ).setData(uri)
         try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            activity.startActivity(inBrowser)
         } catch (_: Exception) {
-            // Pas de navigateur : le code affiché reste utilisable à la main.
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                // Rien pour ouvrir le lien : le code affiché reste utilisable à la main.
+            }
         }
     }
 }
