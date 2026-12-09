@@ -67,9 +67,9 @@ Objectif : un direct depuis le téléphone, sans ordinateur, stable et efficace.
 |---|--------|-------|--------|
 | A1 | Débit adaptatif | Le débit baisse seul si le réseau faiblit, remonte doucement ensuite. Plafond = débit choisi par l'utilisateur. Signal : images abandonnées côté RTMP | 🟡 |
 | A2 | Garde-fous réseau et veille | Verrou d'éveil, reprise au changement Wi-Fi/4G | 🟡 code livré, preuve réelle au direct d'essai |
-| A3 | Enregistrement local | Pendant le direct (demandé par Jay le 2026-07-02) | 🟡 code livré (réglage coupé par défaut), preuve réelle à faire |
+| A3 | Enregistrement local | Pendant le direct (demandé par Jay le 2026-07-02) | 🟢 prouvé sur téléphone le 2026-12-09 (direct + copie MP4 lisible, débit adapté). Reste : reconnexion avec copie. Dossier affiché dans l'appli (Films › Hoso) |
 | A4 | Ergonomie | Résumé de config visible dans les cartes repliées, libellé « Twitch (Twitch) », petits textes 11 sp | ⬜ |
-| A5 | Connexion Twitch par code | Même principe que Hikari (flux « device code », identifiant public, droit `channel:read:stream_key`). Identifiant propre à Hoso à créer par Jay | ⬜ |
+| A5 | Connexion Twitch par code | Même principe que Hikari (flux « device code », identifiant public, droit `channel:read:stream_key`). Identifiant de Hikari réutilisé en attendant un identifiant propre à Hoso (Jay) | 🟡 code livré, bouton dans Destination ; autorisation de bout en bout à finir par Jay. Prévoir PRIVACY.md + formulaire Play |
 | A6 | Direct d'essai réel | Avec le micro, pour prouver le son | ⬜ |
 | A7 | Connexion YouTube | Après vérification de la contrainte Google (vérification du projet, sinon connexion expirant à 7 jours). La clé collée à la main reste possible | ⬜ |
 | A8 | Direct simultané | **Facultatif** (réglage à activer). Après A1, A2, A3. Option relais serveur à comparer | ⬜ |

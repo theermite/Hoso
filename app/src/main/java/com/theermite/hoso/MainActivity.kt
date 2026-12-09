@@ -1,6 +1,7 @@
 package com.theermite.hoso
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,18 +10,21 @@ import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import android.util.Log
 import com.theermite.hoso.audio.AudioGains
+import com.theermite.hoso.auth.TwitchLoginFlow
 import com.theermite.hoso.config.AudioSource
 import com.theermite.hoso.config.DestinationPreset
 import com.theermite.hoso.config.LegalLinks
@@ -390,6 +394,29 @@ class MainActivity : AppCompatActivity() {
             config.activePreset?.let { showPresetDialog(it) }
         }
         binding.btnPresetDelete.setOnClickListener { confirmDeleteActivePreset() }
+        binding.btnTwitchLogin.setOnClickListener { startTwitchLogin() }
+        binding.btnOpenRecordings.setOnClickListener { openRecordings() }
+    }
+
+    /** Connexion Twitch : remplit le profil actif avec la chaîne et la clé de stream. */
+    private fun startTwitchLogin() {
+        TwitchLoginFlow(this) { login, key ->
+            val preset = config.activePreset ?: return@TwitchLoginFlow
+            preset.twitchUsername = login
+            preset.streamKey = key
+            config.upsertPreset(preset)
+            loadConfigToUI()
+        }.start()
+    }
+
+    private fun openRecordings() {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video/*")
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.record_open_folder_error, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun refreshPresetSpinner() {
@@ -537,6 +564,9 @@ class MainActivity : AppCompatActivity() {
         )
         binding.textBitrateValue.text = "${config.videoBitrate} kbps"
         binding.switchRecordLocally.isChecked = config.recordLocally
+        binding.btnTwitchLogin.visibility =
+            if (config.activePreset?.type == DestinationPreset.Type.TWITCH) View.VISIBLE
+            else View.GONE
 
         val audioIdx = audioSourceOptions.indexOf(config.audioSource)
             .takeIf { it >= 0 } ?: 0
@@ -639,6 +669,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         binding.editStreamKey.isEnabled = !streaming
+        binding.btnTwitchLogin.isEnabled = !streaming
         binding.spinnerResolution.isEnabled = !streaming
         binding.seekbarBitrate.isEnabled = !streaming
         binding.switchRecordLocally.isEnabled = !streaming
