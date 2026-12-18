@@ -29,7 +29,7 @@ Pour la marque de Jay, un projet ou un client. On répond à Jay en français, t
 Plus on interroge bien le projet et son créateur, mieux tout le reste est déterminé. Protocole complet : `entretien.md`. En bref :
 
 - **Une question à la fois.** STOP après chacune, attendre la réponse écrite (un « ok » n'est pas une réponse), la recopier mot à mot dans `01-Essence/entretien.md`, accuser réception, passer à la suivante. Jamais en bloc, jamais de réponse devinée, jamais déduite du contexte.
-- **Lire d'abord le profil du créateur** s'il existe (Jay, Ange : `Shinzo/00-Jay/Profils-Holistiques/`) et **ne jamais reposer ce qu'il contient** : le citer et demander seulement ce qui manque.
+- **Lire d'abord le profil du créateur** s'il existe (s'il existe un profil holistique dans `Shinzo/00-Jay/Profils-Holistiques/`) et **ne jamais reposer ce qu'il contient** : le citer et demander seulement ce qui manque.
 - **Si le créateur ne sait pas** : proposer 3 options à choisir (🟢 recommandée, ⚪ les autres), jamais une réponse inventée. Pour un **client** : relances sur ce qu'il ne dit pas encore.
 - **Question 0 d'abord** (`entretien.md`) : qui crée ? Puis les 24 autres. **Aboutir à `01-Essence/ESSENCE.md`**, que le propriétaire valide (« ok / go / validé » explicite) **avant le moindre dessin**. Ensuite chaque choix de logo, couleur, mouvement ou son **cite la couche et la ligne de l'essence qu'il sert** (E3.1, EV.2…) dans `DECISIONS.md`.
 

@@ -3,7 +3,7 @@
 Phase 0 de `/identite`. **Une question, un STOP.** Chaque réponse est recopiée mot à mot dans `01-Essence/entretien.md` (numéro de question, réponse, date) avant la question suivante. Les réponses alimentent `01-Essence/ESSENCE.md` (identifiants E3.1, E2.1…).
 
 ## Avant la première question
-1. Qui est le créateur ? Si c'est Jay ou Ange : lire `Shinzo/00-Jay/Profils-Holistiques/` (profil-jay.html, profil-ange.html, compendium). **Citer ce qui y est** (« je lis dans ton profil que… ») et ne poser que ce qui manque. Autre personne, client : pas de profil, tout se demande.
+1. Qui est le créateur ? Si un profil holistique du créateur existe : lire `Shinzo/00-Jay/Profils-Holistiques/` (profil du créateur, compendium). **Citer ce qui y est** (« je lis dans ton profil que… ») et ne poser que ce qui manque. Autre personne, client : pas de profil, tout se demande.
 2. Dire en deux phrases pourquoi on commence par là : « tout le reste (logo, couleurs, voix, mouvement, son) se déduit de ce que tu vas me dire ; plus tes réponses sont vraies, moins on corrige ensuite ».
 3. Dire que « je ne sais pas » est une bonne réponse : alors 3 options à choisir.
 
@@ -20,7 +20,7 @@ Phase 0 de `/identite`. **Une question, un STOP.** Chaque réponse est recopiée
 ## Les questions (dans l'ordre)
 
 ### Question 0 — qui crée
-0. Qui crée cette marque (toi, un projet à plusieurs, un client) ? Comment se présente-t-il ou elle, en une phrase ? *(→ « Créateur » en tête d'`ESSENCE.md`)* Pour Jay et Ange : le profil répond déjà, le citer et passer.
+0. Qui crée cette marque (toi, un projet à plusieurs, un client) ? Comment se présente-t-il ou elle, en une phrase ? *(→ « Créateur » en tête d'`ESSENCE.md`)* Si un profil existe : il répond déjà, le citer et passer.
 
 ### Couche 3 — la vision : ce que le créateur veut changer
 1. Qu'est-ce que tu veux changer, pour les personnes ou dans le monde, avec ça ? *(→ E3.1)*
