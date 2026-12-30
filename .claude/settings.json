@@ -57,98 +57,48 @@
           {
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/model-ban-guard.py",
-            "description": "Refuse tout usage du modele Fable : agent, workflow, fichier d'agent ou de reglages, appel en ligne de commande (Jay 2026-10-19, quota)"
+            "description": "Un relecteur ne se lance que sur un modele admis (rules-ondemand/modeles.json)"
           }
         ]
       },
       {
-        "matcher": "Agent|Task|mcp__ccd_session__start_session",
+        "matcher": "mcp__ccd_session__start_session|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/delegation-toolbox-check.py",
-            "description": "La boite a outils d'abord (Jay 2026-12-11) : refuse une seance lancee, avertit pour un agent, dont le brief ne porte pas l'etape 0 (chercher dans la Toolbox, brancher plutot que reconstruire)"
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/lancement-seance-guard.py",
+            "description": "Une seance lancee ecrit son modele et le projet qu'elle sert (Jay 2026-12-29)"
           }
         ]
       },
       {
-        "matcher": "mcp__ccd_session__start_session|mcp__ccd_session__hand_off_to_session|Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "Agent|Task|SendMessage|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/chantier-check.py",
-            "description": "Preparation puis chantier (Jay 2026-12-22) : hors chantier, refuse de lancer une seance (sauf carte offer ou clic de Jay) et d'ecrire du code dans un depot. Le chantier s'ouvre par la commande /go, lue comme un fait du journal, jamais par une phrase"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/eichi-ajout-guard.py",
-            "description": "Eichi s'ecrit directement mais chaque ajout porte une marque (date, source lue dans la seance, auteur) ; retrait par l'historique (Jay 2026-11-19)"
-          }
-        ]
-      },
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/memory-format-gate.py",
-            "description": "Un souvenir s'ecrit avec ses champs, AVANT l'ecriture : deux formats acceptes (plat et imbrique), avertit sur ce qui manque (audit reactif/anticipatif, conversion n4, 2026-11-24)"
-          }
-        ]
-      },
-      {
-        "matcher": "PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/pre-bash-secret-mask.py",
-            "description": "Refuse wsl depuis PowerShell : aucune limite de duree possible, ses processus restaient des jours (2026-11-29)"
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Grep|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/secret-file-read-guard.py",
-            "description": "Refuse la lecture directe d'un fichier de secrets (.env, cles, enveloppes du coffre) : sa valeur n'arrive jamais dans la conversation (Jay 2026-10-18)"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/end-user-data-guard.py",
-            "description": "Bloque tout identifiant d'utilisateur final (pseudo, nom, adresse) dans un fichier — empreintes salees hors depot (Confidentiality Gate C, 2026-10-10)"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/annexes-gate.py",
-            "description": "Block work until the annex it requires has been read (registry: .claude/rules-ondemand/annexes.json)"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/writer-lock.py",
-            "description": "One writer per repository: warn when another session wrote recently, block shared-state gestures"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/port-claim-guard.py",
-            "description": "Registre des ports: un fichier compose ne prend pas un port deja pris par un autre service (Jay 2026-07-29)"
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/refus-repetes-guard.py",
+            "description": "Au 2e refus de la meme famille une recherche a jour, au 3e l'arret ; 3e reparation d'un fichier sans recherche refusee (Jay 2026-12-29)"
           }
         ]
       },
       {
         "matcher": "Bash",
         "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/pre-deploy-security-check.py",
+            "description": "Les failles se controlent avant la mise en ligne, bloquant (Jay 2026-12-29)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/file-commune-guard.py",
+            "description": "Aucun travail lourd hors de la file commune, serveur et tour (Jay 2026-12-29)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/ecran-shizen-guard.py",
+            "description": "Un ecran de Shizen ne se construit pas sans son reglage de chat (Jay 2026-12-29)"
+          },
           {
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/end-user-data-guard.py",
@@ -282,43 +232,13 @@
         ]
       },
       {
-        "matcher": "mcp__shinkofa-web__web_check|mcp__shinkofa-web__browser_open|mcp__shinkofa-web__browser_act|mcp__shinkofa-web__browser_screenshot",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" deploy/smoke-test-required.py",
-            "description": "Un appel au serveur web de Jay (web_check, navigateur sans ecran) est un controle reel apres une mise en ligne : leve la dette du garde de fumee (decision du 2026-10-30)"
-          }
-        ]
-      },
-      {
-        "matcher": "MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/challenge-trace-check.py",
-            "description": "Session report: judged on the whole report after every edit of a MultiEdit"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/compte-essai-check.py",
-            "description": "Session report: warns on an \"Eprouve\" proof on a project with a login that has no trial account declared and no [COMPTE-ESSAI-SKIP] exit (Jay 2026-11-19, annexe Comptes-D-Essai)"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/media-mesure-check.py",
-            "description": "Rapport de seance : avertit (ne bloque jamais) d'un « pret » sur un livrable image, son ou video que le journal ne prouve pas (loudness, silence, images ouvertes, identite) ; marque [MESURE-MEDIA] (Jay 2026-12-20, annexe Video-Son-Mesure)"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" lego/i18n-no-hardcode.py",
-            "description": "Hardcoded UI text is refused in a MultiEdit too (it escaped the Write|Edit group)"
-          }
-        ]
-      },
-      {
         "matcher": "Write|Edit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/atelier-propre-guard.py",
+            "description": "La seance supprime ses essais avant son rapport (Jay 2026-12-28)"
+          },
           {
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/write-guard.py",
@@ -417,6 +337,136 @@
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" lifecycle/cdc-read-before-code.py",
             "description": "Warn once per session when code is written before the project's CDC was read (Jay 2026-11-01)"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/son-guard.py",
+            "description": "Aucun essai automatique audible (Jay 2026-12-29)"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|mcp__ccd_session__start_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/delegation-toolbox-check.py",
+            "description": "La boite a outils d'abord (Jay 2026-12-11) : refuse une seance lancee, avertit pour un agent, dont le brief ne porte pas l'etape 0 (chercher dans la Toolbox, brancher plutot que reconstruire)"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__ccd_session__start_session|mcp__ccd_session__hand_off_to_session|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/chantier-check.py",
+            "description": "Preparation puis chantier (Jay 2026-12-22) : hors chantier, refuse de lancer une seance (sauf carte offer ou clic de Jay) et d'ecrire du code dans un depot. Le chantier s'ouvre par la commande /go, lue comme un fait du journal, jamais par une phrase"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/eichi-ajout-guard.py",
+            "description": "Eichi s'ecrit directement mais chaque ajout porte une marque (date, source lue dans la seance, auteur) ; retrait par l'historique (Jay 2026-11-19)"
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/memory-format-gate.py",
+            "description": "Un souvenir s'ecrit avec ses champs, AVANT l'ecriture : deux formats acceptes (plat et imbrique), avertit sur ce qui manque (audit reactif/anticipatif, conversion n4, 2026-11-24)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/pre-bash-secret-mask.py",
+            "description": "Refuse wsl depuis PowerShell : aucune limite de duree possible, ses processus restaient des jours (2026-11-29)"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/secret-file-read-guard.py",
+            "description": "Refuse la lecture directe d'un fichier de secrets (.env, cles, enveloppes du coffre) : sa valeur n'arrive jamais dans la conversation (Jay 2026-10-18)"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/end-user-data-guard.py",
+            "description": "Bloque tout identifiant d'utilisateur final (pseudo, nom, adresse) dans un fichier — empreintes salees hors depot (Confidentiality Gate C, 2026-10-10)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/annexes-gate.py",
+            "description": "Block work until the annex it requires has been read (registry: .claude/rules-ondemand/annexes.json)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/writer-lock.py",
+            "description": "One writer per repository: warn when another session wrote recently, block shared-state gestures"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" guards/port-claim-guard.py",
+            "description": "Registre des ports: un fichier compose ne prend pas un port deja pris par un autre service (Jay 2026-07-29)"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__shinkofa-web__web_check|mcp__shinkofa-web__browser_open|mcp__shinkofa-web__browser_act|mcp__shinkofa-web__browser_screenshot",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" deploy/smoke-test-required.py",
+            "description": "Un appel au serveur web de Jay (web_check, navigateur sans ecran) est un controle reel apres une mise en ligne : leve la dette du garde de fumee (decision du 2026-10-30)"
+          }
+        ]
+      },
+      {
+        "matcher": "MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/challenge-trace-check.py",
+            "description": "Session report: judged on the whole report after every edit of a MultiEdit"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/compte-essai-check.py",
+            "description": "Session report: warns on an \"Eprouve\" proof on a project with a login that has no trial account declared and no [COMPTE-ESSAI-SKIP] exit (Jay 2026-11-19, annexe Comptes-D-Essai)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" quality/media-mesure-check.py",
+            "description": "Rapport de seance : avertit (ne bloque jamais) d'un « pret » sur un livrable image, son ou video que le journal ne prouve pas (loudness, silence, images ouvertes, identite) ; marque [MESURE-MEDIA] (Jay 2026-12-20, annexe Video-Son-Mesure)"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/_run.sh\" lego/i18n-no-hardcode.py",
+            "description": "Hardcoded UI text is refused in a MultiEdit too (it escaped the Write|Edit group)"
           }
         ]
       },

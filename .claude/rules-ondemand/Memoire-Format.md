@@ -41,9 +41,12 @@ reference. Not conversation-only details.
     confidence: verified | probable | uncertain
     why: <why this memory exists>
     date: YYYY-MM-DD
+    remplace: <slug of the memory this one supersedes, when it does>
     ---
 
     <the fact, short. Link related memories with [[name]].>
+
+*[Amendé 2026-12-29 : le champ `remplace:` entre au schéma. Un souvenir périmé avait été cité comme règle en vigueur ; le sommaire marque désormais l'ancien.]*
 
 <!-- source: Memory.md#8 -->
 **Les deux existent, produits par `.claude/hooks/lib/memory_index.py`, jamais

@@ -37,6 +37,10 @@ et le bruit se filtre en trois minutes.
 expiré »), la règle, le pourquoi daté et sourcé, et comment l'appliquer. Un souvenir sans « comment
 l'appliquer » est une anecdote.
 
+**Le plus récent l'emporte** (Jay 2026-12-29) : avant de citer une règle de mémoire, chercher plus récent sur le sujet. Un
+souvenir qui en remplace un autre le nomme (`remplace: <fichier sans .md>`) ; l'ancien est alors marqué périmé par le
+sommaire.
+
 ## 3. Ce qui se consulte au bon moment
 
 | Moment | Ce qu'on rouvre |

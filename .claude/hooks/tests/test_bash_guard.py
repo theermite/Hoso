@@ -373,3 +373,9 @@ def test_cd_to_a_sibling_repo_leaves_the_shared_repo_from_a_shinzo_session():
 
 def test_cd_to_a_sibling_shinzo_from_another_repo_is_still_shared():
     assert bg.check_git_add_broad("cd ../Shinzo && git add 05-Memoire/", cwd="D:/30-Dev-Projects/Kata") is not None
+
+
+def test_the_trailer_warning_says_the_app_line_yields_to_jay_rule():
+    """Jay 2026-12-29 : l'application demande une ligne « Claude … », la méthode la refuse ; le message dit qui l'emporte."""
+    err = _hook_output("git commit -m 'feat(x): y\n\nCo-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>'")
+    assert "application" in err and "Jay" in err and "Authorized Defaults" not in err

@@ -24,8 +24,9 @@ class Journal:
             {"type": "tool_result", "tool_use_id": ident, "content": output, "is_error": is_error}]}})
         return self
 
-    def bash(self, command: str, output: str = "", is_error: bool = False) -> "Journal":
-        return self.tool("Bash", {"command": command}, output, is_error)
+    def bash(self, command: str, output: str = "", is_error: bool = False, background: bool = False) -> "Journal":
+        entree = {"command": command, **({"run_in_background": True} if background else {})}
+        return self.tool("Bash", entree, output, is_error)
 
     def say(self, text: str) -> "Journal":
         self.entries.append({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}})

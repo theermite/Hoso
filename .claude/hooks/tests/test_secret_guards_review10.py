@@ -72,22 +72,11 @@ def _ban(tool: str, tool_input: dict) -> int:
                           capture_output=True, timeout=60).returncode
 
 
-def test_other_ways_to_reach_the_banned_model_are_refused():
+def test_the_lifted_model_ban_refuses_no_command_and_no_file():
+    """Jay a levé l'interdiction le 2026-12-28 : plus de refus sur une commande ni sur un fichier de commande."""
     word = "fa" + "ble"
-    for cmd in (f"claude --fallback-model {word} -p x", f"claude --fallback-model=claude-{word}-5 -p x",
-                f"claude config set model {word}", f"claude config set -g model claude-{word}-5"):
-        assert _ban("Bash", {"command": cmd}) == 2, cmd
-    assert _ban("Write", {"file_path": "/repo/.claude/commands/x.md",
-                          "content": f"---\nmodel: {word}\n---\nfais\n"}) == 2
-    assert _ban("Bash", {"command": "claude --fallback-model sonnet -p x"}) == 0
-
-
-def test_the_ban_refusal_names_the_tools_to_fix_a_mention():
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Agent",
-               "tool_input": {"description": "x", "prompt": "y", "model": "fa" + "ble"}}
-    r = subprocess.run([sys.executable, str(BAN)], input=json.dumps(payload).encode(),
-                       capture_output=True, timeout=60)
-    assert r.returncode == 2 and "Grep" in r.stderr.decode("utf-8")
+    assert _ban("Bash", {"command": f"claude --fallback-model {word} -p x"}) == 0
+    assert _ban("Write", {"file_path": "/repo/.claude/commands/x.md", "content": f"---\nmodel: {word}\n---\nfais\n"}) == 0
 
 
 def test_files_where_people_copy_credentials_keep_the_strict_mask():

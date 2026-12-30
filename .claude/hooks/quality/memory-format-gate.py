@@ -83,6 +83,23 @@ def _type_problems(kind: str, body: str) -> list[str]:
     return []
 
 
+_LEVE = re.compile(r"(?i)ne s['’]applique plus|n['’]est plus en vigueur|\b(?:est|sont) lev[ée]e?s?\b|remplace la (?:règle|décision|consigne)")
+
+
+def remplacements(content: str, path: str) -> list[str]:
+    """Le plus récent l'emporte : un souvenir qui lève une règle nomme celui qu'il remplace, et ce nom existe."""
+    keys, _ = parse(content)
+    nommes = [n for n in re.split(r"[,\s\[\]]+", (keys or {}).get("remplace", "")) if n]
+    if not nommes:
+        if _LEVE.search(content):
+            return ["il lève ou remplace une règle sans champ `remplace: <fichier sans .md>` : l'ancien souvenir resterait cité"]
+        return []
+    dossier = Path(path).parent
+    if not dossier.is_dir():
+        return []
+    return [f"`remplace: {n}` ne désigne aucun fichier de la mémoire" for n in nommes if not (dossier / f"{n}.md").is_file()]
+
+
 def main() -> None:
     _, data = read_hook_input()
     if not isinstance(data, dict) or data.get("tool_name") != "Write":
@@ -91,7 +108,7 @@ def main() -> None:
     content = get_content(data)
     if not path or not content or not is_memory_path(path):
         pass_through()
-    found = problems(content)
+    found = problems(content) + remplacements(content, path)
     if found:
         procedure_warn(format_block(
             "souvenir incomplet : " + " ; ".join(found),

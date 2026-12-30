@@ -64,6 +64,7 @@ Source: Jay 2026-08-10. Pairs with rules/Independent-Review.md.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -77,7 +78,7 @@ from common import (
     read_hook_input,
 )
 from marker_fields import field_filled, field_value  # noqa: E402
-from shell_parse import simple_commands  # noqa: E402
+from lancements_shell import segments_surs, texte_du_commit  # noqa: E402
 from transcript_reader import iter_spoken_text  # noqa: E402
 
 # These name a command, they never run it.
@@ -193,11 +194,7 @@ def is_commit(command):
     the family of defect that cost five review rounds on 2026-08-10; the shared
     parser exists precisely so it is never written by hand again.
     """
-    try:
-        segments = simple_commands(command)
-    except ValueError:
-        segments = [[command or ""]]  # fail closed
-    for segment in segments:
+    for segment in segments_surs(command):
         if segment[0] in _PRINTERS:
             continue
         if "git" in _program_names(segment) and "commit" in segment:
@@ -394,7 +391,8 @@ def main():
     texts = list(iter_spoken_text(transcript, limit=TRANSCRIPT_LOOKBACK, include_reviewer=True)) if transcript else []
     failures = count_failures(texts)
 
-    message = verdict(raw, texts, failures)
+    depuis = Path(data.get("cwd") or os.getcwd())
+    message = verdict(texte_du_commit(command, depuis) if "-F" in command or "--file" in command else raw, texts, failures)
     if message:
         procedure_warn(message, a_chaque_fois=True)
     pass_through()

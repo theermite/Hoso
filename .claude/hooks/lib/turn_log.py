@@ -82,8 +82,11 @@ def tool_runs(transcript_path: str) -> list[Run]:
 
 
 _RUNNER = (r"(?:python3?\s+-m\s+pytest|pytest|mix\s+(?:test|coveralls)|pnpm\s+(?:run\s+)?test|npm\s+(?:run\s+)?test|yarn\s+test|"
-           r"vitest|jest|cargo\s+test|go\s+test|make\s+test|rspec|phpunit|(?:\S*/)?ci-local\.sh)")
-_WRAP = r"(?:\w+=\S+\s+|timeout\s+\d+\s+|uv\s+run\s+|npx\s+|time\s+)*"
+           r"vitest|jest|cargo\s+test|go\s+test|make\s+test|rspec|phpunit|(?:(?:ba)?sh\s+)?(?:\S*/)?ci-local\.sh)")
+# La file commune (tour et serveur) enveloppe la suite : ne pas la voir ferait refuser le commit après des essais verts.
+_FILE = (r"""(?:python3?|py)\s+(?:"[^"\n]*un_seul\.py"|\S*un_seul\.py)\s+|"""
+         r"""(?:"[^"\n]*un-seul\.sh"|\S*un-seul\.sh)\s+(?:--prioritaire\s+)?""")
+_WRAP = r"(?:\w+=\S+\s+|timeout\s+\d+\s+|uv\s+run\s+|npx\s+|time\s+|nice\s+(?:-n\s+-?\d+\s+)?|" + _FILE + r")*"
 _TEST_CMD = re.compile(r"(?:^|[;&|(\n]\s*|\bcd\s+\S+\s*&&\s*)" + _WRAP + _RUNNER + r"\b")
 
 
@@ -104,7 +107,41 @@ _RED_ANYWHERE = re.compile(
 )
 
 
+_COULEUR = re.compile(r"\x1b\[[0-9;]*m")
+# Le résumé de `ci-local.sh` : une ligne par contrôle, « OK    nom » ou « ÉCHEC nom  (journal : …) ».
+_CI_ENTETE = "CI locale — résumé"
+_CI_ECHEC = re.compile(r"^ÉCHEC .+\(journal : ", re.MULTILINE)
+_CI_OK = re.compile(r"^OK {4}", re.MULTILINE)
+# Dernière ligne écrite par la file commune (lib/un_seul.py).
+_BILAN = re.compile(r"^\[file-commune\] fin, code de sortie (-?\d+)\s*$", re.MULTILINE)
 _PROBE = re.compile(r"->|→|^\s*mutant\b", re.IGNORECASE)
+
+
+# Une commande bloquée par un garde ou refusée par le mode automatique n'a pas tourné.
+_JAMAIS_LANCEE = re.compile(r"\A(?:PreToolUse:\w+ hook error|Permission for this action was denied)")
+
+
+def _bilan_de_l_essai(texte: str, command: str) -> bool:
+    """Un code 0 ne prouve le vert que s'il est celui de l'essai : un seul lancement d'essais, lui-même passé par la
+    file, un seul appel à la file et une seule ligne de bilan."""
+    essais = [m.group(0) for m in _TEST_CMD.finditer(command)]
+    return (len(essais) == 1 and bool(re.search(_FILE, essais[0])) and len(re.findall(_FILE, command)) == 1
+            and len(_BILAN.findall(texte)) == 1)
+
+
+def has_verdict(output: str, is_error: bool = False, command: str = "") -> bool:
+    """La sortie dit-elle comment les essais ont fini ? Un résumé, ou un rouge d'une commande qui a tourné. L'accusé d'un
+    lancement en arrière-plan n'en porte pas : il n'efface aucun rouge."""
+    if _JAMAIS_LANCEE.search(output or ""):
+        return False
+    texte = _COULEUR.sub("", output or "")
+    if any(code != "0" for code in _BILAN.findall(texte)) or _bilan_de_l_essai(texte, command):
+        return True
+    resume_ci = "ci-local.sh" in command and (_CI_ENTETE in texte or _CI_OK.search(texte))
+    if resume_ci and not (is_error or _CI_ECHEC.search(texte)):
+        # Vert seulement si rien n'a pu couper une ligne ÉCHEC : résumé présent et aucun tube.
+        return _CI_ENTETE in texte and "|" not in command.replace("||", "")
+    return bool(_SUMMARY.search(texte)) or looks_red(texte, is_error)
 
 
 def looks_red(output: str, is_error: bool = False) -> bool:
@@ -113,10 +150,15 @@ def looks_red(output: str, is_error: bool = False) -> bool:
     A line labelled with an arrow (`mutant -> 1 failed`) is a probe printed on purpose by a mutation script: it is not
     the verdict; a run made only of such lines is not judged red.
     """
-    lines = (output or "").splitlines()
+    output = _COULEUR.sub("", output or "")
+    if _CI_ECHEC.search(output) or (is_error and _CI_OK.search(output)):
+        return True
+    if any(code != "0" for code in _BILAN.findall(output)):
+        return True
+    lines = output.splitlines()
     for line in reversed(lines):
         if _SUMMARY.search(line) and not _PROBE.search(line):
             return bool(_RED_SUMMARY.search(line))
     if any(_SUMMARY.search(line) and _PROBE.search(line) for line in lines):
         return False
-    return bool(_RED_ANYWHERE.search(output or "")) or is_error
+    return bool(_RED_ANYWHERE.search(output)) or is_error

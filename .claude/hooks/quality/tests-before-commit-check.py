@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from common import block, get_command, pass_through, read_hook_input  # noqa: E402
-from turn_log import is_test_command, looks_red, tool_runs  # noqa: E402
+from turn_log import has_verdict, is_test_command, looks_red, tool_runs  # noqa: E402
 
 _COMMIT = re.compile(r"(?<![\w-])git\s+(?:-\S+\s+(?:\S+\s+)?)*commit\b")
 _MARKER = re.compile(r"#\s*TESTS-ROUGES-OK:\s*\S+(?:\s+\S+){2,}")
@@ -34,7 +34,8 @@ _ERREXIT = re.compile(r"(?m)^\s*set\s+-[a-z]*e|\bset\s+-o\s+errexit")
 
 MESSAGE = (
     "Tu t'apprêtes à commiter. {why} Lis la sortie des tests (la commande et ce qu'elle a affiché), corrige ou explique ce "
-    "qui est rouge, relance les tests, puis commite avec `&&` (jamais `;` ni un tube qui cache le code de sortie). Si le "
+    "qui est rouge, relance les tests au premier plan (un essai en arrière-plan n'est pas lu ; un seul fichier visé reste "
+    "permis). Une suite lancée par la file de la tour finit par son code de sortie : garde cette dernière ligne. Puis commite avec `&&` (jamais `;` ni un tube qui cache le code de sortie). Si le "
     "rouge est voulu (phase rouge d'un cycle test d'abord), ajoute à la commande : "
     "# TESTS-ROUGES-OK: <raison en trois mots ou plus>."
 )
@@ -77,7 +78,8 @@ def _why(command: str, commit_at: int, transcript: str) -> str | None:
     if is_test_command(_HEREDOC.sub(" ", command[:commit_at])):
         return None  # tests chained with && in this very command: the commit only happens if they pass
     # a call without a result is the one being judged (the journal already holds it): it proves nothing
-    tests = [r for r in tool_runs(transcript) if r.name == "Bash" and is_test_command(r.command) and (r.output or r.is_error)]
+    tests = [r for r in tool_runs(transcript) if r.name == "Bash" and is_test_command(r.command)
+             and has_verdict(r.output, r.is_error, r.command)]
     if tests and looks_red(tests[-1].output, tests[-1].is_error):
         return "La dernière exécution de tests de ce tour est rouge ou en erreur, et aucune exécution verte ne la suit."
     return None

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Contrôle en ligne avant de dire « en ligne » — Stop. Refuse l'affirmation tant qu'aucun contrôle réel n'a suivi la mise en ligne.
 
+Jay 2026-12-29 : un site qui répond ne suffit pas, il faut un essai connecté de la fonction (`lib/essai_connecte.py`).
+
 Décision de Jay (2026-10-30) : après une mise en ligne, avant de lui dire qu'un site est en ligne, Takumi lance `web_check` (ou
 `curl` si le serveur web n'est pas chargé) sur l'adresse publique et un parcours critique, et cite la sortie. « En ligne » veut
 dire joignable ET fonctionnel. Jusqu'ici la règle ne tenait que par discipline : `deploy/smoke-test-required.py` ne prévenait
@@ -20,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from common import pass_through, rappel, read_hook_input  # noqa: E402
+from essai_connecte import essai_apres_mise_en_ligne  # noqa: E402
 from session_state import read_state  # noqa: E402
 
 STATE_NAME = "deploy-smoke"
@@ -55,6 +58,13 @@ RECOVERY = (
 )
 
 
+SANS_ESSAI = (
+    "BLOCKED: tu annonces « en ligne » sans essai connecté de la fonction. RECOVERY: essaie la fonction annoncée avec le compte "
+    "d'essai (un geste dans un navigateur, un appel authentifié, un essai de bout en bout) après la dernière mise en ligne, ou "
+    "dis qu'elle n'a pas été essayée. Un site qui répond ne prouve pas que la fonction y est (mini-jeux de Kobo, Jay 2026-12-29)."
+)
+
+
 def claims_online(reply: str) -> bool:
     """True when a sentence of the reply states that something is online, and that sentence is not negated, conditional or a question."""
     sentences = re.split(r"(?<=[.!?…])\s+|\n+", _QUOTED.sub(" ", reply))
@@ -72,6 +82,9 @@ def main() -> None:
     state = read_state(STATE_NAME, data.get("session_id") or None)
     if state.get("pending_deploy"):
         rappel("online-claim", RECOVERY)
+    journal = str(data.get("transcript_path") or "")
+    if Path(journal).is_file() and not essai_apres_mise_en_ligne(journal):
+        rappel("online-claim", SANS_ESSAI)
     pass_through()
 
 

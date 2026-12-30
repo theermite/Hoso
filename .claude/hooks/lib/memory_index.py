@@ -70,6 +70,12 @@ def _champ(entete: str, cle: str) -> str:
     return trouve.group(1).strip().strip('"').strip("'") if trouve else ""
 
 
+def _remplace(entete: str) -> str:
+    """Le champ sur sa ligne, ou en liste dessous. Vide, il ne prend pas la ligne suivante."""
+    trouve = re.search(r"^[ \t]*remplace:[ \t]*(.*(?:\n[ \t]*-[ \t]+.*)*)$", entete, re.M)
+    return re.sub(r"(?m)^[ \t]*-[ \t]+|[\"']", "", trouve.group(1)).strip() if trouve else ""
+
+
 def lire_memoires(dossier: Path | None = None) -> list[dict]:
     """Lit chaque fichier. Les DEUX formes d'en-tête sont acceptées : la forme
     documentée (plate) et celle que l'outil écrit vraiment (imbriquée sous
@@ -91,7 +97,22 @@ def lire_memoires(dossier: Path | None = None) -> list[dict]:
             # fabriquerait un sommaire qui ment par omission.
             "type": _champ(entete, "type") or "inconnu",
             "date": _champ(entete, "date"),
+            "remplace": _remplace(entete),
         })
+    return _marquer_les_perimes(fiches)
+
+
+def _marquer_les_perimes(fiches: list[dict]) -> list[dict]:
+    """Le plus récent l'emporte (Jay 2026-12-29) : un souvenir nommé par le champ `remplace:` d'un autre est PÉRIMÉ."""
+    par_nom = {f["name"]: f for f in fiches} | {f["fichier"].removesuffix(".md"): f for f in fiches}
+    for neuve in fiches:
+        for nom in re.split(r"[,\s\[\]]+", neuve["remplace"]):
+            ancienne = par_nom.get(nom)
+            if ancienne and ancienne is not neuve:
+                quand = f" le {neuve['date']}" if neuve["date"] else ""
+                ancienne["perime"] = True
+                ancienne["description"] = (f"PÉRIMÉ, remplacé{quand} par {neuve['fichier'].removesuffix('.md')} — "
+                                           f"{ancienne['description']}")
     return fiches
 
 
@@ -114,7 +135,7 @@ SEPARATEUR = " · "
 def _entrees(fiches: list[dict]) -> list[tuple[str, str]]:
     """[(type, nom de fichier sans .md)] : user d'abord, puis feedback, chacun par ordre alphabetique."""
     return [(t, f["fichier"].removesuffix(".md")) for t in TYPES_CHARGES
-            for f in sorted((f for f in fiches if f["type"] == t), key=lambda f: f["fichier"].lower())]
+            for f in sorted((f for f in fiches if f["type"] == t and not f.get("perime")), key=lambda f: f["fichier"].lower())]
 
 
 def _paquets(noms: list[str]) -> list[str]:

@@ -342,12 +342,8 @@ def find_repo_root(start: Path | None = None) -> Path:
 _LEADING_CD = re.compile(r"""^\s*cd\s+(?P<path>"[^"]+"|'[^']+'|[^\s;&|]+)\s*(?:&&|;)""")
 
 
-def command_repo_root(command: str | None) -> Path | None:
-    """Root of the repository a leading `cd <dir> &&` points at; None when the command names none.
-
-    A deploy shipped from another repository than the one the hook runs in (the site of a project,
-    shipped from the Kobo session) was judged against the wrong HEAD and refused. Only a real
-    repository counts: a `cd` to any other folder falls back to the hook's own (None)."""
+def leading_cd_folder(command: str | None) -> Path | None:
+    """The existing folder a leading `cd <dir> &&` points at, or None."""
     match = _LEADING_CD.match(command or "")
     if not match:
         return None
@@ -356,7 +352,22 @@ def command_repo_root(command: str | None) -> Path | None:
         raw = f"{raw[1].upper()}:{raw[2:]}"
     folder = Path(raw)
     try:
-        root = find_repo_root(folder) if folder.is_dir() else None
+        return folder if folder.is_dir() else None
+    except OSError:
+        return None
+
+
+def command_repo_root(command: str | None) -> Path | None:
+    """Root of the repository a leading `cd <dir> &&` points at; None when the command names none.
+
+    A deploy shipped from another repository than the one the hook runs in (the site of a project,
+    shipped from the Kobo session) was judged against the wrong HEAD and refused. Only a real
+    repository counts: a `cd` to any other folder falls back to the hook's own (None)."""
+    folder = leading_cd_folder(command)
+    if folder is None:
+        return None
+    try:
+        root = find_repo_root(folder)
     except Exception:  # noqa: BLE001 -- an unreadable target is "no target", never a refusal
         return None
     return root if root is not None and (root / ".git").exists() else None

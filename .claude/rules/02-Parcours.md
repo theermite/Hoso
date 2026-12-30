@@ -58,6 +58,14 @@ Un agent qu'aucune étape ne nomme ne sera pas convoqué. Mesure de départ : 5 
 prétend pas avoir vérifié. Elle déclare `[VEILLE-IMPOSSIBLE] motif: pas-d-acces-web` et le rapport
 le dit. Une déclaration fausse coûte plus cher qu'une absence.
 
+**Arrêts posés le 2026-12-29** (chacun tenu par un garde du même nom) : au 2e refus de la même famille, recherche à jour
+avant de corriger ; au 3e refus, `[RECUL]` écrit et pilote prévenu ; 3e réparation d'un fichier en 4 jours, recherche
+d'abord · contrôle des failles **avant** toute mise en ligne · travail lourd par la file commune (serveur et tour) · aucun
+essai automatique audible · « en ligne » = essai connecté de la fonction · une séance se lance avec son modèle et sa ligne
+« Projet servi » · avant le rapport, la séance supprime ses essais (atelier propre).
+
+**Un point de séances nomme toujours le projet que chaque pièce sert** (« Manabi, pour le Dojo »).
+
 ## 4. La mise en service
 
 - Test de fumée dans les cinq minutes : la route protégée sans jeton répond 401, avec répond 200 ;

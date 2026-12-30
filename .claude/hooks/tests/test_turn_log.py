@@ -6,6 +6,8 @@ Jay (texte, sans résultat d'outil) ouvre un nouveau tour.
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import turn_log as tl  # noqa: E402
 from transcript_builder import Journal  # noqa: E402
+
+UN_SEUL = Path(__file__).resolve().parents[1] / "lib" / "un_seul.py"
 
 
 def _runs(journal: Journal, tmp_path: Path):
@@ -171,3 +175,87 @@ def test_a_copy_entry_never_opens_a_turn(tmp_path):
     j.entries.append({"type": "api-request-blob", "hash": "h", "message": {"role": "user", "content": "texte recopié"}})
     j.bash("pwd", "/x")
     assert [r.command for r in _runs(j, tmp_path)] == ["ls", "pwd"]
+
+
+def test_a_test_run_through_the_shared_queue_is_still_a_test_run():
+    """Genki, 2026-12-29 : la file commune imposait une forme que le garde des essais ne reconnaissait pas."""
+    for commande in (
+        "python .claude/hooks/lib/un_seul.py pnpm test",
+        'python3 "D:/un dossier/.claude/hooks/lib/un_seul.py" python -m pytest -q',
+        "cd /x && python .claude/hooks/lib/un_seul.py mix test",
+        "/mnt/data/un-seul.sh pnpm test",
+        "/mnt/data/un-seul.sh --prioritaire nice -n 15 mix test",
+        "nice -n 15 pytest -q",
+    ):
+        assert tl.is_test_command(commande), commande
+    assert not tl.is_test_command("python .claude/hooks/lib/un_seul.py pnpm build")
+
+
+def test_colour_codes_do_not_hide_the_summary():
+    vert, rouge = "\x1b[32m86 passed\x1b[39m", "\x1b[31m2 failed\x1b[39m"
+    assert not tl.looks_red(f"Tests  \x1b[1m{vert}", is_error=True)
+    assert tl.looks_red(f"Tests  \x1b[1m{rouge}")
+
+
+CI_VERT = "… web lint\n\nCI locale — résumé\nOK    web lint\nOK    gitleaks\n"
+CI_ROUGE = "\nCI locale — résumé\nÉCHEC web lint  (journal : .ci-local/echecs/x.log)\nOK    gitleaks\n"
+CI = "bash scripts/ci-local.sh"
+
+
+def test_ci_local_summary_is_a_verdict_and_any_failed_step_is_red():
+    assert tl.has_verdict(CI_VERT, False, CI) and not tl.looks_red(CI_VERT)
+    assert tl.has_verdict(CI_ROUGE, False, CI) and tl.looks_red(CI_ROUGE)
+
+
+def test_a_filtered_or_cut_ci_local_output_proves_nothing_green():
+    """Un tube peut couper la ligne ÉCHEC, par le haut comme par le bas : ce vert-là n'efface rien."""
+    assert not tl.has_verdict(CI_VERT, False, CI + " | grep -A2 résumé")
+    assert not tl.has_verdict("OK    web build\nOK    web audit\n", False, CI)
+    assert tl.has_verdict(CI_VERT, False, CI + " || true")
+
+
+def test_a_ci_local_that_exits_in_error_is_red_whatever_it_shows():
+    assert tl.has_verdict(CI_VERT, True, CI) and tl.looks_red(CI_VERT, True)
+
+
+def test_other_runners_keep_their_reading():
+    """Le « ok » de Go en milieu de sortie ne vaut pas verdict ; « ÉCHEC » cité ailleurs n'est pas un rouge."""
+    assert not tl.has_verdict("?  ex/c\nok  \tex/b\n", False, "go test ./...")
+    assert not tl.looks_red("ÉCHEC attendu\n86 passed in 1s\n")
+
+
+def test_ci_local_launched_through_bash_is_a_test_run():
+    assert tl.is_test_command(CI + " --only web")
+    assert tl.is_test_command("cd /d/x && sh ./scripts/ci-local.sh")
+
+
+def test_the_queue_writes_how_the_run_ended(tmp_path):
+    """La file connaît le code de sortie : elle l'écrit en dernière ligne, qu'un tube ne change pas."""
+    env = {**os.environ, "UN_SEUL_DIR": str(tmp_path)}
+    r = subprocess.run([sys.executable, str(UN_SEUL), sys.executable, "-c", "print('x'); raise SystemExit(3)"],
+                       capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 3
+    assert r.stdout.split("\n")[-2].strip() == "[file-commune] fin, code de sortie 3"
+
+
+def test_the_queue_line_is_a_verdict_and_a_failed_code_is_red():
+    rouge = "Tests 12 passed\n[file-commune] fin, code de sortie 1\n"
+    assert tl.has_verdict(rouge, False, "python un_seul.py pytest") and tl.looks_red(rouge)
+    seul = "[file-commune] fin, code de sortie 0\n"
+    assert tl.has_verdict(seul, False, "python un_seul.py bash scripts/ci-local.sh | tail -1") and not tl.looks_red(seul)
+
+
+def test_a_green_queue_line_does_not_hide_another_red_run():
+    mixte = "[file-commune] fin, code de sortie 0\n=== 1 failed in 2s ===\n"
+    assert tl.looks_red(mixte)
+
+
+BILAN_0 = "[file-commune] fin, code de sortie 0\n"
+
+
+def test_a_green_queue_line_of_another_job_proves_nothing():
+    for commande in ("python un_seul.py pnpm build; bash scripts/ci-local.sh | tail -2",
+                     "bash scripts/ci-local.sh | tail -2; python un_seul.py pnpm build",
+                     "python un_seul.py pnpm build; pytest | head -2", "cat vieux.log"):
+        assert not tl.has_verdict(BILAN_0, False, commande), commande
+    assert tl.has_verdict(BILAN_0, False, "cd x && python /d/k/un_seul.py pnpm test | tail -1")

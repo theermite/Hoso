@@ -75,20 +75,18 @@ compte est un modèle avec un cadre et une méthode de relecture bien définis ;
 **Limite honnête** : un relecteur plus faible que le rédacteur peut rater ce que le rédacteur rate. Le cadre et la
 calibration (annexe `Independent-Review` § Calibrating a reviewer) réduisent ce risque, ils ne le suppriment pas.
 
-**Fable** reste interdit à Takumi et à ses agents, comme rédacteur ou relecteur (Jay 2026-10-19, refusé à
-l'appel par `hooks/guards/model-ban-guard.py`). Du code écrit par Fable dans une séance de Jay se relit comme
-tout autre, par Opus ou DeepSeek admis par la calibration pour sa classe.
+**Fable** : interdiction levée par Jay le 2026-12-28. Il peut rédiger ; il n'est pas admis comme relecteur
+(`rules-ondemand/modeles.json`). Son code se relit comme tout autre, par Opus ou DeepSeek admis pour sa classe.
 
 | Rédacteur | Relecteur | Légitime ? |
 |--------|----------|------------|
 | Sonnet | Opus, contexte frais et complet | OUI |
 | Opus | Opus, contexte frais et complet | OUI |
 | Opus ou Sonnet | DeepSeek via `llm-gateway` | OUI **une fois admis par la calibration pour la classe du code** (condition de mesure posée le 2026-10-28) ; avant : NON |
-| Fable (séance de Jay), classe critique | Opus seul tant que DeepSeek n'est pas admis pour le critique | OUI — une fois admis, Opus et DeepSeek, un marqueur chacun (Jay 2026-11-24) ; s'il n'est pas admis pour le critique, Opus seul |
-| Fable (séance de Jay), autre classe | Opus, contexte frais et complet | OUI |
+| Fable, classe critique | Opus seul tant que DeepSeek n'est pas admis pour le critique | OUI — une fois admis, Opus et DeepSeek, un marqueur chacun (Jay 2026-11-24) ; s'il n'est pas admis pour le critique, Opus seul |
+| Fable, autre classe | Opus, contexte frais et complet | OUI |
 | tout rédacteur | le même modèle dans la MÊME conversation | **NON — BLOCKING**, auto-validation |
 | tout rédacteur | Sonnet ou Haiku | **NON** — relecteur non admis |
-| Fable lancé par Takumi ou un agent | rédacteur ou relecteur | **NON — BLOCKING**, interdit (Jay 2026-10-19) |
 
 **Conditions d'un contexte frais et complet** (sans elles, c'est de l'auto-validation ou un avis à
 l'aveugle) : brief écrit de zéro, sans l'historique ni le raisonnement du rédacteur, mais **avec tout ce

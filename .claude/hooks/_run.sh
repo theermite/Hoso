@@ -40,7 +40,13 @@ set -u
 # D6 (relecture independante 2026-09-06) : la racine se deduit de la POSITION du
 # script, plus de `git`. Le script sait ou il est ; dependre de git ajoutait une
 # panne dans le seul cas ou elle compte — un dossier pas encore sous git.
-ICI="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# Sans sous-processus quand le chemin porte un « / » (cas normal) : sous Git Bash, chaque sous-processus compte, et il y a
+# un lanceur par garde-fou (mesure 2026-12-30 : 34 lanceurs en parallele, 6,2 s -> 3,0 s).
+ICI="${BASH_SOURCE[0]:-$0}"
+case "$ICI" in
+  */*) ICI="${ICI%/*}" ;;
+  *) ICI="$(cd "$(dirname "$ICI")" && pwd)" ;;
+esac
 
 # Le nom est retenu AVANT le shift : sans ca, le message d erreur final ne
 # pouvait plus nommer le garde-fou non execute (defaut trouve par son test).
@@ -65,7 +71,8 @@ CANDIDATS="${HOOK_PY_CANDIDATES:-python3 python py python3.13 python3.12}"
 # la sonde de sante le dira au demarrage suivant, pas ici.
 CACHE="$ICI/../state/hook-interpreter"
 if [ -z "${HOOK_PY_CANDIDATES:-}" ] && [ -r "$CACHE" ]; then
-  PY_CACHE="$(cat "$CACHE" 2>/dev/null || true)"
+  PY_CACHE=""
+  read -r PY_CACHE 2>/dev/null < "$CACHE" || true
   # Un `exec` direct sur une valeur perimee (Python desinstalle, poste change)
   # faisait sortir TOUS les garde-fous en 127 — et la sonde de sante, qui aurait
   # du le dire, passe elle-meme par ce lanceur. Trouve par la relecture

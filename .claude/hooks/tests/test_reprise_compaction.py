@@ -36,8 +36,32 @@ def test_decisions_posed_before_a_compaction_reach_the_model_at_session_start(tm
     decisions = [f"Décision {i} : choix numéro {i}." for i in range(1, 6)]
     t = _transcript(tmp_path, decisions + ["Reste ouvert : le nom du rouage du revenu."])
     assert _lancer(tmp_path, "pre-compact-handoff.py", "PreCompact", t).returncode == 0
-    sortie = _lancer(tmp_path, "session-start-handoff.py", "SessionStart", t).stderr
+    r = _lancer(tmp_path, "session-start-handoff.py", "SessionStart", t)
+    # SessionStart : un code 2 n'affiche l'erreur qu'à la personne ; le modèle ne reçoit que la sortie d'un code 0.
+    assert r.returncode == 0, r.stderr
+    sortie = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
     assert "[REPRISE]" in sortie, "le modèle n'est pas prévenu qu'un résumé l'attend"
     for i in (1, 2, 3, 4, 5):
         assert f"Décision {i}" in sortie, f"la décision {i} n'a pas survécu à la compaction"
     assert "rouage du revenu" in sortie
+
+
+def _journal_de_jay(dossier: Path, textes: list[str]) -> Path:
+    lignes = [{"type": "user", "timestamp": "2026-12-30T01:00:00Z", "origin": {"kind": "human"},
+               "message": {"role": "user", "content": x}} for x in textes]
+    t = dossier / "jay.jsonl"
+    t.write_text("\n".join(json.dumps(x) for x in lignes) + "\n", encoding="utf-8")
+    return t
+
+
+def test_after_a_summary_the_open_work_site_is_stated_again(tmp_path):
+    """Le résumé perd le fait que Jay a ouvert le chantier : la séance attendait une commande déjà tapée."""
+    (tmp_path / ".git").mkdir()
+    r = _lancer(tmp_path, "session-start-handoff.py", "SessionStart", _journal_de_jay(tmp_path, ["/go le lot"]))
+    assert r.returncode == 0 and "chantier reste ouvert" in json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_session_still_in_preparation_is_not_told_the_work_site_is_open(tmp_path):
+    (tmp_path / ".git").mkdir()
+    r = _lancer(tmp_path, "session-start-handoff.py", "SessionStart", _journal_de_jay(tmp_path, ["/go", "attends"]))
+    assert r.returncode == 0 and "chantier reste ouvert" not in r.stdout

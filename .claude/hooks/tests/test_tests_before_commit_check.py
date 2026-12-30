@@ -191,3 +191,36 @@ def test_the_pending_commit_call_is_not_counted_as_a_green_test_run(tmp_path):
 def test_tests_chained_with_and_in_the_same_command_cover_the_commit_even_after_a_red_run(tmp_path):
     j = Journal().user("go").bash("pytest -q", RED)
     assert _run(tmp_path, j, f"pytest -q && {_commit()}").returncode == 0
+
+
+ROUGE = "1 failed, 2 passed in 1s"
+BLOQUE = "PreToolUse:Bash hook error: [command hook 7]: BLOCKED: travail lourd hors de la file commune (pnpm test)."
+
+
+def test_a_background_run_does_not_clear_a_red_one(tmp_path):
+    """Son accusé de lancement n'est pas un résultat."""
+    j = Journal().bash("pytest -q", ROUGE, is_error=True).bash(
+        "python .claude/hooks/lib/un_seul.py pnpm test", "Command running in background with ID: abc.", background=True)
+    r = _run(tmp_path, j, _commit())
+    assert r.returncode == 2 and "premier plan" in r.stderr.decode("utf-8")
+
+
+def test_a_run_a_guard_blocked_never_ran_so_it_proves_nothing(tmp_path):
+    j = Journal().bash("python -m pytest -q", "3 passed in 1s").bash("pnpm test | tail", BLOQUE, is_error=True)
+    assert _run(tmp_path, j, _commit()).returncode == 0
+
+
+DEPLACEE = ("Command did not complete within its 120s timeout and was moved to the background (ID: x). Output is being written "
+            "to: y.output.")
+REFUS_AUTO = "Permission for this action was denied by the Claude Code auto mode classifier."
+
+
+def test_a_run_moved_to_the_background_does_not_clear_a_red_one(tmp_path):
+    """Sans verdict, un essai n'efface rien : ni l'accusé d'un lancement, ni celui d'un délai dépassé."""
+    j = Journal().bash("pytest -q", ROUGE, is_error=True).bash("python .claude/hooks/lib/un_seul.py pnpm test", DEPLACEE)
+    assert _run(tmp_path, j, _commit()).returncode == 2
+
+
+def test_a_run_refused_by_the_auto_mode_never_ran(tmp_path):
+    j = Journal().bash("pytest -q", "3 passed in 1s").bash("pnpm test", REFUS_AUTO, is_error=True)
+    assert _run(tmp_path, j, _commit()).returncode == 0
